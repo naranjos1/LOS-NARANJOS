@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Ejecutivo</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Roboto', sans-serif; background: #f4f6f9; margin: 0; display: flex; height: 100vh; }
+        .sidebar { width: 250px; background: #002f6c; color: white; padding-top: 20px; box-shadow: 2px 0 10px rgba(0,0,0,0.1); }
+        .menu-item { padding: 15px 20px; cursor: pointer; color: rgba(255,255,255,0.8); }
+        .menu-item.active { background: rgba(255,255,255,0.1); color: white; border-left: 4px solid #d4af37; }
+        .content { flex: 1; padding: 40px; overflow-y: auto; }
+        .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); margin-bottom: 25px; border-top: 4px solid #002f6c; }
+        table { width: 100%; border-collapse: collapse; } th { background: #002f6c; color: white; padding: 15px; text-align: left; } td { padding: 15px; border-bottom: 1px solid #eee; }
+        .btn { padding: 10px 20px; background: #002f6c; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn:hover { background: #001a3d; }
+    </style>
+</head>
+<body>
+<div class="sidebar">
+    <div style="text-align:center; margin-bottom:30px;"><h3>Ejecutivo</h3></div>
+    <div class="menu-item active" onclick="nav('agenda')">📅 Ver Agenda</div>
+    <div class="menu-item" onclick="nav('nueva')">➕ Agendar Cita</div>
+    <a href="index.html" class="menu-item" style="margin-top:50px;">Salir</a>
+</div>
+<div class="content">
+    <div id="agenda" class="view">
+        <div class="card"><h2>📥 Bandeja de Sugerencias</h2><table id="sugTable"><thead><tr><th>Miembro</th><th>Para</th><th>Motivo</th><th>Acción</th></tr></thead><tbody></tbody></table></div>
+        <div class="card"><h2>📅 Agenda Programada</h2><table id="agendaTable"><thead><tr><th>Fecha</th><th>Hora</th><th>Miembro</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div id="nueva" class="view" style="display:none;">
+        <div class="card" style="max-width:600px;">
+            <h2>Agendar Nueva Cita</h2>
+            <div style="display:grid; gap:15px;">
+                <label>Miembro:</label><input id="mem" style="padding:10px; border:1px solid #ccc; border-radius:4px;">
+                <label>Con:</label><select id="who" style="padding:10px; border:1px solid #ccc; border-radius:4px;"><option>Obispo</option><option>1er Cons</option></select>
+                <label>Fecha:</label><input type="date" id="date" style="padding:10px; border:1px solid #ccc; border-radius:4px;">
+                <label>Hora:</label><input type="time" id="time" style="padding:10px; border:1px solid #ccc; border-radius:4px;">
+                <label>Motivo:</label><input id="reason" style="padding:10px; border:1px solid #ccc; border-radius:4px;">
+            </div>
+            <br><button class="btn" onclick="add()">Guardar Cita</button>
+        </div>
+    </div>
+</div>
+<script>
+    const SUPABASE_URL = 'https://qcgqmxwgihxhdkpgurqw.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjZ3FteHdnaWh4aGRrcGd1cnF3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgyNTI5ODYsImV4cCI6MjA4MzgyODk4Nn0.P-g8UU1fpfxLI_kumuCVDvfIG6vc4qI1JJRC35zHzJU';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    function nav(id) { document.getElementById('agenda').style.display = id==='agenda'?'block':'none'; document.getElementById('nueva').style.display = id==='nueva'?'block':'none'; render(); }
+    async function render() {
+        const { data: list } = await db.from('appointments').select('*');
+        // Sugerencias
+        document.querySelector('#sugTable tbody').innerHTML = list.filter(x=>x.status==='Sugerido').map(x=>`<tr><td>${x.member}</td><td>${x.interviewer}</td><td>${x.reason}</td><td><button class="btn" onclick="schedule(${x.id})">Programar</button></td></tr>`).join('');
+        // Agenda
+        document.querySelector('#agendaTable tbody').innerHTML = list.filter(x=>x.status!=='Sugerido').sort((a,b)=>new Date(a.appt_date)-new Date(b.appt_date)).map(x=>`<tr><td>${x.appt_date}</td><td>${x.appt_time}</td><td>${x.member}</td><td>${x.status}</td></tr>`).join('');
+    }
+    async function schedule(id) {
+        let d = prompt("Fecha (YYYY-MM-DD):"); let t = prompt("Hora (HH:MM):");
+        if(d&&t) { await db.from('appointments').update({ appt_date: d, appt_time: t, status: 'Pendiente' }).eq('id', id); render(); }
+    }
+    async function add() {
+        await db.from('appointments').insert({ member: document.getElementById('mem').value, interviewer: document.getElementById('who').value, appt_date: document.getElementById('date').value, appt_time: document.getElementById('time').value, reason: document.getElementById('reason').value, status: 'Pendiente' });
+        alert('Guardado'); document.querySelectorAll('input').forEach(i=>i.value=''); nav('agenda');
+    }
+    render();
+</script>
+</body>
+</html>

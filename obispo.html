@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Obispado</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #002f6c; --bg: #f4f6f9; --text: #333; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; height: 100vh; background: var(--bg); }
+        .sidebar { width: 250px; background: var(--primary); color: white; display: flex; flex-direction: column; }
+        .menu-item { padding: 15px 20px; cursor: pointer; transition: 0.3s; }
+        .menu-item:hover, .menu-item.active { background: rgba(255,255,255,0.1); border-left: 4px solid #d4af37; }
+        .content { flex: 1; padding: 30px; overflow-y: auto; }
+        .panel { display: none; } .panel.active { display: block; }
+        .table-container { background: white; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #002f6c; color: white; padding: 15px; text-align: left; }
+        td { padding: 15px; border-bottom: 1px solid #eee; }
+        .btn { padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; color: white; margin-right: 5px; }
+        .btn-green { background: #28a745; } .btn-red { background: #dc3545; }
+        .date-filter { padding: 10px; border: 1px solid #ccc; border-radius: 4px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+<div class="sidebar no-print">
+    <div style="padding:20px; border-bottom:1px solid #ffffff20;"><h3>Obispado</h3></div>
+    <div class="menu-item active" onclick="nav('pendientes')">🔔 Pendientes (Acción)</div>
+    <div class="menu-item" onclick="nav('aprobaciones')">✅ Seguimiento</div>
+    <div class="menu-item" onclick="nav('agenda')">📅 Agenda Entrevistas</div>
+    <a href="index.html" class="menu-item" style="margin-top:auto;">Cerrar Sesión</a>
+</div>
+<div class="content">
+    <div id="pendientes" class="panel active"><h2>Por Aprobar</h2><div class="table-container"><table id="tbPending"><thead><tr><th>Fecha</th><th>Org</th><th>Actividad</th><th>Monto</th><th>Acciones</th></tr></thead><tbody></tbody></table></div></div>
+    <div id="aprobaciones" class="panel"><h2>Seguimiento</h2><div class="table-container"><table id="tbApproved"><thead><tr><th>Actividad</th><th>Líder</th><th>Monto</th><th>Estado Pago</th><th>Sustento</th></tr></thead><tbody></tbody></table></div></div>
+    
+    <div id="agenda" class="panel">
+        <h2>Agenda de Entrevistas</h2>
+        <input type="date" id="dateFilter" class="date-filter" onchange="render()">
+        <div class="table-container"><table id="tbAgenda"><thead><tr><th>Fecha</th><th>Hora</th><th>Miembro</th><th>Con</th><th>Motivo</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+    </div>
+</div>
+<div id="signModal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:none; justify-content:center; align-items:center;">
+    <div style="background:white; padding:20px; border-radius:8px; text-align:center;">
+        <h3>Firmar como:</h3>
+        <input type="hidden" id="signId">
+        <button class="btn" style="background:#0056b3; margin:5px;" onclick="sign('pres')">Obispo</button>
+        <button class="btn" style="background:#0056b3; margin:5px;" onclick="sign('con1')">1er Cons</button>
+        <button class="btn" style="background:#0056b3; margin:5px;" onclick="sign('con2')">2do Cons</button>
+        <br><br><button onclick="document.getElementById('signModal').style.display='none'">Cancelar</button>
+    </div>
+</div>
+
+<script>
+    const SUPABASE_URL = 'https://qcgqmxwgihxhdkpgurqw.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjZ3FteHdnaWh4aGRrcGd1cnF3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgyNTI5ODYsImV4cCI6MjA4MzgyODk4Nn0.P-g8UU1fpfxLI_kumuCVDvfIG6vc4qI1JJRC35zHzJU';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    function nav(id) { document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active')); document.querySelectorAll('.menu-item').forEach(m=>m.classList.remove('active')); document.getElementById(id).classList.add('active'); event.target.classList.add('active'); render(); }
+
+    async function render() {
+        const { data: list } = await db.from('requests').select('*').order('id', {ascending:false});
+        
+        // Pendientes
+        const pending = list.filter(r => r.status === 'Pendiente');
+        document.querySelector('#tbPending tbody').innerHTML = pending.map(r => `<tr><td>${r.date_str}</td><td>${r.user_key.toUpperCase()}</td><td>${r.form_data.actividad}</td><td>S/ ${r.form_data.total}</td><td><button class="btn btn-green" onclick="initApprove(${r.id})">Aprobar</button> <button class="btn btn-red" onclick="reject(${r.id})">Rechazar</button></td></tr>`).join('');
+
+        // Aprobaciones
+        const approved = list.filter(r => r.status === 'Aprobado');
+        document.querySelector('#tbApproved tbody').innerHTML = approved.map(r => `<tr><td>${r.form_data.actividad}</td><td>${r.user_name}</td><td>S/ ${r.form_data.total}</td><td>${r.payment_status==='Realizado'?'✔ Pagado':'Pendiente'}</td><td>${r.expenses_status}</td></tr>`).join('');
+
+        // Agenda (CON FILTRO)
+        const { data: agenda } = await db.from('appointments').select('*');
+        if(agenda) {
+            const filterDate = document.getElementById('dateFilter').value;
+            let programados = agenda.filter(x => x.status !== 'Sugerido');
+            if(filterDate) programados = programados.filter(x => x.appt_date === filterDate);
+            
+            programados.sort((a,b) => new Date(b.appt_date + ' ' + b.appt_time) - new Date(a.appt_date + ' ' + a.appt_time));
+            document.querySelector('#tbAgenda tbody').innerHTML = programados.map(a => `<tr><td>${a.appt_date}</td><td>${a.appt_time}</td><td>${a.member}</td><td>${a.interviewer}</td><td>${a.reason}</td><td>${a.status}</td></tr>`).join('');
+        }
+    }
+
+    function initApprove(id) { document.getElementById('signId').value = id; document.getElementById('signModal').style.display = 'flex'; }
+    async function sign(role) {
+        const id = document.getElementById('signId').value;
+        const { data: u } = await db.from('users').select('leadership').eq('role_key', 'obispado').single();
+        const lead = u.leadership || {};
+        let name = "Líder"; let roleTitle = "Obispado";
+        if(role==='pres') { name = lead.pres || 'Obispo'; roleTitle = 'Obispo'; }
+        if(role==='con1') { name = lead.con1 || '1er Cons'; roleTitle = '1er Consejero'; }
+        if(role==='con2') { name = lead.con2 || '2do Cons'; roleTitle = '2do Consejero'; }
+        await db.from('requests').update({ status: 'Aprobado', signature: { name: name, role: roleTitle, date: new Date().toLocaleDateString() } }).eq('id', id);
+        document.getElementById('signModal').style.display = 'none'; render();
+    }
+    async function reject(id) { await db.from('requests').update({ status: 'Rechazado' }).eq('id', id); render(); }
+    render();
+</script>
+</body>
+</html>

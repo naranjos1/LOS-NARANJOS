@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Líderes - Barrio Los Naranjos</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #002f6c; --accent: #d4af37; --bg: #f4f6f9; --text: #333; }
+        body { font-family: 'Roboto', sans-serif; margin: 0; display: flex; height: 100vh; background-color: var(--bg); color: var(--text); }
+        
+        /* SIDEBAR */
+        .sidebar { width: 250px; background-color: var(--primary); color: white; display: flex; flex-direction: column; flex-shrink: 0; box-shadow: 4px 0 10px rgba(0,0,0,0.1); }
+        .sidebar-header { padding: 25px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .sidebar-header h3 { margin: 0; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 1px; }
+        .sidebar-header small { opacity: 0.7; font-size: 0.85rem; }
+        .menu-item { padding: 18px 25px; cursor: pointer; border-left: 4px solid transparent; transition: 0.3s; display: flex; gap: 10px; font-size: 0.95rem; align-items: center; color: rgba(255,255,255,0.9); }
+        .menu-item:hover, .menu-item.active { background-color: rgba(255,255,255,0.1); border-left-color: var(--accent); color: white; }
+        .logout { margin-top: auto; padding: 20px; background: #001a3d; color: white; text-align: center; text-decoration: none; font-weight: bold; transition: 0.3s; }
+        .logout:hover { background: #b71c1c; }
+
+        /* CONTENT */
+        .content { flex: 1; padding: 40px; overflow-y: auto; }
+        .panel { display: none; animation: fadeIn 0.4s ease-out; }
+        .panel.active { display: block; }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+        h2 { color: var(--primary); border-bottom: 3px solid var(--accent); padding-bottom: 10px; margin-top: 0; margin-bottom: 25px; display: inline-block; }
+
+        /* TABLAS Y CARDS */
+        .card { background: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); padding: 25px; margin-bottom: 25px; border: 1px solid rgba(0,0,0,0.02); }
+        .table-container { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #002f6c; color: white; padding: 15px; text-align: left; font-size: 0.9rem; text-transform: uppercase; }
+        td { padding: 15px; border-bottom: 1px solid #eee; font-size: 0.9rem; vertical-align: middle; }
+        tr:hover { background-color: #f8f9fa; }
+
+        /* BADGES */
+        .badge { padding: 6px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; text-transform: uppercase; }
+        .bg-green { background: #e8f5e9; color: #2e7d32; }
+        .bg-orange { background: #fff3e0; color: #ef6c00; }
+        .bg-red { background: #ffebee; color: #c62828; }
+        .bg-blue { background: #e3f2fd; color: #1565c0; }
+
+        /* --- FORMULARIO PDF (RÉPLICA EXACTA) --- */
+        .paper { background: white; max-width: 900px; margin: 0 auto; padding: 40px; border: 1px solid #ccc; box-shadow: 0 10px 30px rgba(0,0,0,0.15); font-family: Arial, sans-serif; color: black; }
+        
+        /* Hoja 1 */
+        .h1-header { display: flex; border-bottom: 3px solid black; }
+        .h1-left { flex: 1; padding-top: 10px; }
+        .h1-left h3 { margin: 0; font-size: 14px; font-weight: normal; }
+        .h1-left h1 { margin: 5px 0 10px 0; font-size: 28px; font-weight: 900; line-height: 1; text-transform: uppercase; }
+        
+        .h1-right { width: 250px; background: #d9d9d9; border-left: 3px solid black; padding: 10px; display: flex; flex-direction: column; justify-content: center; }
+        .chk-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: bold; margin-bottom: 5px; }
+        
+        .lbl { font-size: 10px; font-weight: bold; color: #333; text-transform: uppercase; display: block; margin-bottom: 2px; }
+        .inp-clean { width: 100%; border: none; background: transparent; font-size: 14px; outline: none; }
+        
+        .line-row { display: flex; border-bottom: 2px solid black; min-height: 35px; align-items: flex-end; }
+        .line-col { flex: 1; padding: 2px 5px; border-right: 2px solid black; display: flex; flex-direction: column; justify-content: center; }
+        .line-col:last-child { border-right: none; }
+        
+        .cat-container { display: grid; grid-template-columns: 1fr 150px; border-top: 2px solid black; border-bottom: 2px solid black; margin-top: 5px; }
+        .cat-cell { border-bottom: 1px solid black; padding: 5px; height: 25px; display: flex; align-items: center; }
+        .cat-cell-r { border-bottom: 1px solid black; border-left: 2px solid black; padding: 5px; height: 25px; display: flex; align-items: center; }
+        
+        .footer-row { display: flex; border-top: 2px solid black; margin-top: 5px; }
+        .footer-text { flex: 1; font-size: 10px; padding: 5px; line-height: 1.3; }
+        .footer-total { width: 150px; border-left: 2px solid black; padding: 5px; font-weight: bold; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .bank-sec { margin-top: 20px; border: 1px dashed #666; padding: 10px; background: #f9f9f9; }
+
+        /* Hoja 2 */
+        .h2-header { margin-top: 40px; border-bottom: 2px solid black; margin-bottom: 10px; padding-bottom: 10px; }
+        .gen-data { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid black; margin-bottom: 10px; }
+        .gd-item { border: 1px solid black; padding: 5px; }
+        
+        .tbl-items { width: 100%; border-collapse: collapse; border: 1px solid black; margin-top: 10px; }
+        .tbl-items th { background: #d9d9d9; border: 1px solid black; font-size: 12px; padding: 5px; }
+        .tbl-items td { border: 1px solid black; padding: 0; height: 25px; }
+        .tbl-items input { width: 100%; height: 100%; border: none; padding: 5px; box-sizing: border-box; }
+
+        .btn-submit { width: 100%; padding: 15px; background: #002f6c; color: white; border: none; margin-top: 20px; cursor: pointer; font-size: 1rem; font-weight: bold; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); transition: 0.3s; }
+        .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0,0,0,0.3); }
+
+        /* INPUTS MODERNOS (Otras pestañas) */
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; font-weight: 600; margin-bottom: 8px; color: var(--primary); }
+        .form-input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; transition: 0.3s; box-sizing: border-box; }
+        .btn-action { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem; font-weight: bold; transition: 0.2s; }
+        .btn-blue { background: #1976d2; color: white; }
+        .btn-red { background: #d32f2f; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="sidebar-header">
+        <h3>Panel de Líder</h3>
+        <small id="orgTitleDisplay">Cargando...</small>
+    </div>
+    <div class="menu-item active" onclick="nav('solicitud')">📝 Nueva Solicitud</div>
+    <div class="menu-item" onclick="nav('historial')">📂 Historial y Sustentos</div>
+    <div class="menu-item" onclick="nav('sugerencias')">📅 Entrevistas</div>
+    <a href="index.html" class="logout">Cerrar Sesión</a>
+</div>
+
+<div class="content">
+    
+    <div id="solicitud" class="panel active">
+        <h2 style="text-align: center; border: none;">Solicitud de Presupuesto</h2>
+        <form onsubmit="sendForm(event)">
+            <div class="paper">
+                <div class="h1-header">
+                    <div class="h1-left">
+                        <h3>Barrio Los Naranjos</h3>
+                        <h1>SOLICITUD DE<br>GASTOS</h1>
+                    </div>
+                    <div class="h1-right">
+                        <div style="text-align:center; color:white; background:#666; font-size:11px; padding:2px; margin-bottom:5px;">Propósito del gasto</div>
+                        <div class="chk-row">Reembolso <input type="radio" name="tipo" value="Reembolso" checked></div>
+                        <div class="chk-row">Por adelantado <input type="radio" name="tipo" value="Adelanto"></div>
+                    </div>
+                </div>
+
+                <div class="lbl" style="margin-top:5px;">Solicitante</div>
+                <div class="line-row" style="border-top: 2px solid black;">
+                    <div class="line-col" style="flex:3"><span class="lbl">Nombre</span><select class="inp-clean" id="fLider"></select></div>
+                    <div class="line-col"><span class="lbl">Fecha</span><input class="inp-clean" id="fFecha" readonly></div>
+                </div>
+
+                <div class="lbl" style="margin-top:5px;">PAGAR A</div>
+                <div class="line-row" style="border-top: 2px solid black;"><div class="line-col"><span class="lbl">Nombre</span><input class="inp-clean" id="pagarA" required></div></div>
+                <div class="line-row"><div class="line-col"><span class="lbl">Dirección</span><input class="inp-clean" id="dir"></div></div>
+
+                <div class="lbl" style="margin-top:5px;">PROPÓSITO DEL GASTO</div>
+                <div class="line-row" style="border-top: 2px solid black;"><div class="line-col"><span class="lbl">Razón</span><input class="inp-clean" id="fAct" required></div></div>
+
+                <div class="cat-container">
+                    <div class="cat-cell"><span class="lbl" style="margin-right:10px;">Categoría</span><input class="inp-clean" value="Presupuesto Asignado" readonly></div>
+                    <div class="cat-cell-r"><span class="lbl">Cantidad</span><input class="inp-clean" id="fTotal" readonly style="font-weight:bold; text-align:right;"></div>
+                    
+                    <div class="cat-cell"><span class="lbl" style="margin-right:10px;">Categoría</span><input class="inp-clean"></div>
+                    <div class="cat-cell-r"><span class="lbl">Cantidad</span><input class="inp-clean"></div>
+                    
+                    <div class="cat-cell" style="border-bottom:none;"><span class="lbl" style="margin-right:10px;">Categoría</span><input class="inp-clean"></div>
+                    <div class="cat-cell-r" style="border-bottom:none;"><span class="lbl">Cantidad</span><input class="inp-clean"></div>
+                </div>
+
+                <div class="footer-row">
+                    <div class="footer-text">Opciones de la categoría:<br>Administración, Quórum, Primaria, Hombres Jóvenes, Soc. Socorro...</div>
+                    <div class="footer-total"><span>Total</span> <span id="fTotalDisplay">0.00</span></div>
+                </div>
+
+                <div class="bank-sec">
+                    <span class="lbl">PER BCP SWIFT EFT</span>
+                    <div style="display:flex; gap:10px;">
+                        <input class="inp-clean" placeholder="Titular" style="border-bottom:1px solid #999;">
+                        <input class="inp-clean" placeholder="Banco" style="border-bottom:1px solid #999;">
+                        <input class="inp-clean" placeholder="Cuenta" style="border-bottom:1px solid #999;">
+                    </div>
+                </div>
+
+                <br><hr style="border:1px dashed #ccc;"><br>
+
+                <div class="h2-header">
+                    <h3 style="margin:0; text-transform:uppercase;">Barrio Los Naranjos</h3>
+                    <h1 style="margin:5px 0; font-size:24px;">PRESUPUESTO</h1>
+                </div>
+
+                <div class="gen-data">
+                    <div class="gd-item"><span class="lbl">Fecha:</span> <span id="h2Date"></span></div>
+                    <div class="gd-item"><span class="lbl">Líder asignado:</span> <span id="h2Lider"></span></div>
+                    <div class="gd-item"><span class="lbl">Organización:</span> <span id="h2Org"></span></div>
+                    <div class="gd-item"><span class="lbl">Actividad:</span> <input class="inp-clean" id="actName" oninput="document.getElementById('fAct').value=this.value"></div>
+                </div>
+
+                <table class="tbl-items" id="tItems">
+                    <thead><tr><th>Ítem</th><th>Descripción</th><th>Cant.</th><th>Unit (S/)</th><th>Total (S/)</th><th>X</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+                <button type="button" onclick="addRow()" style="margin-top:5px; font-size:11px;">+ Fila</button>
+                <div style="text-align:right; font-weight:bold; margin-top:10px;">Total General (S/): <span id="h2Total">0.00</span></div>
+
+                <div style="margin-top:30px; display:flex; border:1px solid black;">
+                    <div style="flex:1; border-right:1px solid black; padding:10px;">
+                        <span class="lbl">Elaborado por:</span> <span id="sigElab"></span><br>
+                        <span class="lbl">Cargo:</span> Líder<br>
+                        <span class="lbl">Fecha:</span> <span id="sigDate"></span>
+                    </div>
+                    <div style="flex:1; padding:10px;">
+                        <span class="lbl">Aprobado por:</span><br>
+                        <span class="lbl">Cargo:</span><br>
+                        <span class="lbl">Fecha:</span>
+                    </div>
+                </div>
+            </div>
+            <div style="max-width:900px; margin:0 auto; text-align:right;">
+                <button class="btn-submit">ENVIAR SOLICITUD AL OBISPADO</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="historial" class="panel">
+        <h2>Historial de Solicitudes</h2>
+        <div class="table-container">
+            <table id="reqTable">
+                <thead><tr><th>Fecha</th><th>Actividad</th><th>Monto</th><th>Estado Solicitud</th><th>Estado Pago</th><th>Acción (Sustento)</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="sugerencias" class="panel">
+        <h2>Gestión de Entrevistas</h2>
+        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 30px;">
+            <div class="card" style="height: fit-content;">
+                <h3 style="color:var(--primary); margin-top:0;">Nueva Sugerencia</h3>
+                <form onsubmit="sendSug(event)">
+                    <div class="form-group"><label>Miembro</label><input type="text" id="sugMem" class="form-input" required></div>
+                    <div class="form-group"><label>Con</label><select id="sugWho" class="form-input"><option>Obispo</option><option>1er Cons</option><option>2do Cons</option></select></div>
+                    <div class="form-group"><label>Motivo</label><input type="text" id="sugReason" class="form-input" required></div>
+                    <button class="btn-submit" style="width:100%; margin-top:10px;">Enviar</button>
+                </form>
+            </div>
+            <div class="card">
+                <h3 style="color:var(--primary); margin-top:0;">Mis Sugerencias</h3>
+                <table style="width:100%;"><thead style="border-bottom:2px solid #eee;"><tr><th>Miembro</th><th>Para</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="sugListBody"></tbody></table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SUPABASE_URL = 'https://qcgqmxwgihxhdkpgurqw.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjZ3FteHdnaWh4aGRrcGd1cnF3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgyNTI5ODYsImV4cCI6MjA4MzgyODk4Nn0.P-g8UU1fpfxLI_kumuCVDvfIG6vc4qI1JJRC35zHzJU';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const user = JSON.parse(localStorage.getItem('lds_current_user'));
+
+    // Init
+    const today = new Date().toLocaleDateString();
+    document.getElementById('orgTitleDisplay').innerText = user.name;
+    document.getElementById('fFecha').value = today;
+    document.getElementById('h2Date').innerText = today;
+    document.getElementById('sigDate').innerText = today;
+    document.getElementById('h2Org').innerText = user.key.toUpperCase();
+    const sel = document.getElementById('fLider');
+    sel.add(new Option(user.name, user.name));
+    document.getElementById('h2Lider').innerText = user.name;
+    document.getElementById('sigElab').innerText = user.name;
+
+    function nav(id) { document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active')); document.querySelectorAll('.menu-item').forEach(m=>m.classList.remove('active')); document.getElementById(id).classList.add('active'); if(id==='historial') loadHist(); if(id==='sugerencias') loadSug(); }
+    
+    function addRow() { document.querySelector('#tItems tbody').insertRow().innerHTML = `<td><input></td><td><input></td><td><input type="number" class="q" oninput="calc()"></td><td><input type="number" class="p" oninput="calc()"></td><td><input class="t" readonly></td><td><button type="button" onclick="this.closest('tr').remove();calc()" style="color:red; background:none; border:none; font-weight:bold;">X</button></td>`; }
+    function calc() { let tot=0; document.querySelectorAll('tbody tr').forEach(r=>{ let t=(r.querySelector('.q').value*r.querySelector('.p').value); r.querySelector('.t').value=t.toFixed(2); tot+=t; }); document.getElementById('fTotal').value=tot.toFixed(2); document.getElementById('fTotalDisplay').innerText=tot.toFixed(2); document.getElementById('h2Total').innerText=tot.toFixed(2); }
+
+    async function sendForm(e) {
+        e.preventDefault();
+        const items = [];
+        document.querySelectorAll('#tItems tbody tr').forEach(r => items.push({ desc: r.cells[1].children[0].value, qty: r.querySelector('.q').value, price: r.querySelector('.p').value, total: r.querySelector('.t').value }));
+        const { error } = await db.from('requests').insert({ user_key: user.key, user_name: sel.value, date_str: today, form_data: { actividad: document.getElementById('fAct').value, total: document.getElementById('fTotal').value, items: items, pagarA: document.getElementById('pagarA').value, razon: document.getElementById('fAct').value, tipo: document.querySelector('input[name="tipo"]:checked').value } });
+        if(!error) { alert('Solicitud enviada'); location.reload(); }
+    }
+
+    async function loadHist() {
+        const { data: list } = await db.from('requests').select('*').eq('user_key', user.key).order('id', {ascending:false});
+        document.getElementById('reqTable').querySelector('tbody').innerHTML = list.map(r => {
+            let stClass = r.status==='Aprobado'?'bg-green':(r.status==='Rechazado'?'bg-red':'bg-orange');
+            let payBadge = r.payment_status==='Realizado'?'<span class="badge bg-green">Pagado</span>':'-';
+            let action = '-';
+            if(r.payment_status==='Realizado') action = r.expenses_status==='Verificado'?'<span class="badge bg-blue">Validado</span>':`<input type="file" id="f${r.id}" style="width:180px;"><button class="btn-action btn-blue" onclick="upImg(${r.id})">Subir</button>`;
+            return `<tr><td>${r.date_str}</td><td>${r.form_data.actividad}</td><td>S/ ${r.form_data.total}</td><td><span class="badge ${stClass}">${r.status}</span></td><td>${payBadge}</td><td>${action}</td></tr>`;
+        }).join('');
+    }
+
+    async function upImg(id) {
+        const f=document.getElementById('f'+id).files[0];
+        if(!f) return alert('Seleccione archivo');
+        const reader=new FileReader(); reader.onload=async(e)=>{ await db.from('requests').update({expenses_status:'Enviado', evidence:[{img:e.target.result}]}).eq('id',id); alert('Sustento enviado'); loadHist(); }; reader.readAsDataURL(f);
+    }
+
+    async function sendSug(e) { e.preventDefault(); await db.from('appointments').insert({ member: document.getElementById('sugMem').value, interviewer: document.getElementById('sugWho').value, reason: document.getElementById('sugReason').value, status: 'Sugerido', suggested_by_org: user.key }); alert('Enviado'); loadSug(); document.getElementById('sugMem').value=''; }
+    async function loadSug() { const { data: list } = await db.from('appointments').select('*').eq('suggested_by_org', user.key).order('id', {ascending:false}); document.getElementById('sugListBody').innerHTML = list.map(s => `<tr><td>${s.member}</td><td>${s.interviewer}</td><td><span class="badge bg-orange">${s.status}</span></td><td><button class="btn-action btn-red" onclick="delSug(${s.id})">X</button></td></tr>`).join(''); }
+    async function delSug(id) { await db.from('appointments').delete().eq('id', id); loadSug(); }
+    
+    addRow(); addRow();
+</script>
+</body>
+</html>

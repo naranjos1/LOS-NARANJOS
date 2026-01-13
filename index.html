@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acceso - Barrio Los Naranjos</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --lds-blue: #002f6c; --glass-bg: rgba(255, 255, 255, 0.95); --text-color: #333; }
+        body { font-family: 'Roboto', sans-serif; margin: 0; height: 100vh; display: flex; justify-content: center; align-items: center; background: url('fondo.png') no-repeat center center fixed; background-size: cover; }
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 47, 108, 0.4); z-index: 1; }
+        .login-card { position: relative; z-index: 2; background: var(--glass-bg); padding: 40px; border-radius: 12px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); width: 100%; max-width: 400px; text-align: center; border: 1px solid rgba(255, 255, 255, 0.6); }
+        .logo { font-size: 4rem; margin-bottom: 10px; display: inline-block; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2)); }
+        h1 { color: var(--lds-blue); margin: 10px 0 5px 0; font-size: 1.8rem; text-transform: uppercase; font-weight: 800; letter-spacing: 1px; }
+        p.subtitle { color: #555; font-size: 0.95rem; margin-bottom: 30px; font-weight: 500; }
+        .form-group { margin-bottom: 20px; text-align: left; }
+        label { display: block; margin-bottom: 8px; color: var(--lds-blue); font-weight: 700; font-size: 0.9rem; text-transform: uppercase; }
+        select, input { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 1rem; background: white; transition: 0.3s; }
+        select:focus, input:focus { border-color: var(--lds-blue); outline: none; box-shadow: 0 0 0 3px rgba(0, 47, 108, 0.1); }
+        button { width: 100%; padding: 14px; background-color: var(--lds-blue); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 1.1rem; font-weight: bold; margin-top: 10px; text-transform: uppercase; transition: 0.3s; letter-spacing: 1px; }
+        button:hover { background-color: #001a3d; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .footer { margin-top: 25px; font-size: 0.75rem; color: #666; }
+    </style>
+</head>
+<body>
+<div class="overlay"></div>
+<div class="login-card">
+    <div class="logo">⛪</div>
+    <h1>Barrio Los Naranjos</h1>
+    <p class="subtitle">Sistema de Gestión de Mayordomía</p>
+    <div class="form-group">
+        <label>Organización / Rol</label>
+        <select id="roleSelect">
+            <option value="">-- Seleccionar --</option>
+            <option value="obispado">Obispado</option>
+            <option value="ejecutivo">Secretario Ejecutivo</option>
+            <option value="finanzas">Finanzas (Secretario)</option>
+            <option value="sociedad_socorro">Sociedad de Socorro</option>
+            <option value="quorum_elderes">Quórum de Élderes</option>
+            <option value="primaria">Primaria</option>
+            <option value="hombres_jovenes">Hombres Jóvenes</option>
+            <option value="mujeres_jovenes">Mujeres Jóvenes</option>
+            <option value="escuela_dominical">Escuela Dominical</option>
+            <option value="otros">Otros/Misceláneo</option>
+        </select>
+    </div>
+    <div class="form-group"><label>Contraseña</label><input type="password" id="passwordInput" placeholder="••••••••"></div>
+    <button onclick="iniciarSesion()">Ingresar</button>
+    <div class="footer">Uso autorizado para líderes del barrio</div>
+</div>
+
+<script>
+    const SUPABASE_URL = 'https://qcgqmxwgihxhdkpgurqw.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjZ3FteHdnaWh4aGRrcGd1cnF3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgyNTI5ODYsImV4cCI6MjA4MzgyODk4Nn0.P-g8UU1fpfxLI_kumuCVDvfIG6vc4qI1JJRC35zHzJU';
+    
+    // Usamos 'db' para evitar conflictos
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function iniciarSesion() {
+        const role = document.getElementById('roleSelect').value;
+        const pass = document.getElementById('passwordInput').value;
+        if (!role) { alert('Seleccione un rol'); return; }
+
+        try {
+            const { data, error } = await db.from('users').select('*').eq('role_key', role).single();
+            
+            if (error || !data) { alert('Usuario no encontrado o error de conexión.'); return; }
+
+            if (data.password === pass) {
+                let url = 'lideres.html';
+                if(role === 'finanzas') url = 'secretario.html';
+                if(role === 'obispado') url = 'obispo.html';
+                if(role === 'ejecutivo') url = 'ejecutivo.html';
+
+                localStorage.setItem('lds_current_user', JSON.stringify({ key: data.role_key, name: data.name, leadership: data.leadership }));
+                window.location.href = url;
+            } else {
+                alert('Contraseña incorrecta');
+            }
+        } catch (err) { console.error(err); alert('Error inesperado.'); }
+    }
+</script>
+</body>
+</html>
